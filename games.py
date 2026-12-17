@@ -52,7 +52,7 @@ html_code = """
 
     <div id="ui">
         <div>Очки: <span id="score">0</span></div>
-        <div class="level-badge">Уровень <span id="level">1</span>: <span id="worldName">Космос</span></div>
+        <div class="level-badge">Уровень <span id="level">1</span>: <span id="worldName">Глубокий космос</span></div>
         <div>Жизни: <span id="lives">3</span></div>
     </div>
     <canvas id="gameCanvas" width="600" height="500"></canvas>
@@ -72,7 +72,6 @@ html_code = """
         let gameOver = false;
         let levelUpTimer = 0;
 
-        // Настройки миров для разных уровней
         const worlds = [
             { name: "Глубокий космос", bgTop: "#0b0c10", bgBot: "#1f2833", particleColor: "#ffffff", dir: 1, grid: false },
             { name: "Неоновый город", bgTop: "#1a0b2e", bgBot: "#3b185f", particleColor: "#00f5d4", dir: 1, grid: true },
@@ -92,10 +91,9 @@ html_code = """
 
         let balls = [];
         let particles = [];
-        let bgParticles = []; // Частицы для живого фона (звезды, угольки)
+        let bgParticles = [];
         const colors = ['#4ecca3', '#ffd369', '#00adb5', '#a8d8ea', '#ff9a9e'];
 
-        // Создаем фоновые элементы (звезды/пылинки)
         function initBgParticles() {
             bgParticles = [];
             for (let i = 0; i < 60; i++) {
@@ -177,7 +175,6 @@ html_code = """
 
             const world = getCurrentWorld();
 
-            // Движение фоновых частиц
             bgParticles.forEach(bp => {
                 bp.y += bp.speed * world.dir * (1 + level * 0.1);
                 if (bp.y > canvas.height) {
@@ -242,14 +239,12 @@ html_code = """
         function drawBackground() {
             const world = getCurrentWorld();
             
-            // Градиентное небо мира
             const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
             grad.addColorStop(0, world.bgTop);
             grad.addColorStop(1, world.bgBot);
             ctx.fillStyle = grad;
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-            // Неоновая сетка для 2-го уровня
             if (world.grid) {
                 ctx.strokeStyle = 'rgba(0, 245, 212, 0.12)';
                 ctx.lineWidth = 1;
@@ -267,7 +262,6 @@ html_code = """
                 }
             }
 
-            // Фоновые частицы (звезды / угольки)
             ctx.fillStyle = world.particleColor;
             bgParticles.forEach(bp => {
                 ctx.globalAlpha = 0.5;
@@ -281,8 +275,18 @@ html_code = """
         function draw() {
             drawBackground();
 
-            // Платформа со свечением
             ctx.shadowBlur = 10;
             ctx.shadowColor = paddle.color;
             ctx.fillStyle = paddle.color;
             ctx.beginPath();
+            ctx.roundRect(paddle.x, paddle.y, paddle.width, paddle.height, 8);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            balls.forEach(b => {
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+                ctx.fillStyle = b.color;
+                ctx.fill();
+
+
