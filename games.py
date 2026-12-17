@@ -7,7 +7,7 @@ html = """<!DOCTYPE html><html><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>
 body{margin:0;background:#0d0d15;display:flex;flex-direction:column;align-items:center;color:#fff;font-family:sans-serif;overflow:hidden;touch-action:none}
-canvas{width:100%;max-width:600px;border:3px solid #2a2a4a;border-radius:12px;cursor:none;box-sizing:border-box}
+canvas{width:100%;max-width:600px;border:3px solid #2a2a4a;border-radius:12px;box-sizing:border-box}
 #ui{display:flex;justify-content:space-between;align-items:center;width:100%;max-width:600px;margin-bottom:8px;font-size:15px;font-weight:bold;background:rgba(255,255,255,0.08);padding:8px 12px;border-radius:8px;box-sizing:border-box}
 button{background:rgba(255,255,255,0.15);border:none;color:#fff;padding:4px 8px;border-radius:6px;cursor:pointer}
 </style></head><body>
@@ -19,7 +19,7 @@ button{background:rgba(255,255,255,0.15);border:none;color:#fff;padding:4px 8px;
 <canvas id="c" width="600" height="500"></canvas>
 <script>
 const c=document.getElementById('c'),x=c.getContext('2d'),el=id=>document.getElementById(id);
-let sc=0,li=5,lv=1,over=0,lt=0,cd=0,cb=0,mt=0,hs=JSON.parse(localStorage.getItem('bSc')||'[]');
+let sc=0,li=5,lv=1,st=0,lt=0,cd=0,cb=0,mt=0,hs=JSON.parse(localStorage.getItem('bSc')||'[]');
 el('bs').textContent=hs.length?hs[0].s:0;
 let ac=null;
 function tone(f,t,d,v,sl){
@@ -42,18 +42,18 @@ let bl=new Array(),pt=new Array(),bg=new Array();
 for(let i=0;i<50;i++)bg.push({x:Math.random()*600,y:Math.random()*500,s:Math.random()*2+1,v:Math.random()+0.4});
 const gw=()=>W[(lv-1)%W.length];
 function mv(cx){const r=c.getBoundingClientRect();p.x=Math.max(0,Math.min(600-p.w,(cx-r.left)*(600/r.width)-p.w/2))}
-c.onmousemove=e=>mv(e.clientX);
-c.ontouchstart=e=>{e.preventDefault();if(over)rst();else if(e.touches[0])mv(e.touches[0].clientX)};
-c.ontouchmove=e=>{e.preventDefault();if(!over&&e.touches[0])mv(e.touches[0].clientX)};
-c.onclick=()=>{if(over)rst()};
+c.onmousemove=e=>{if(st===1)mv(e.clientX)};
+c.ontouchstart=e=>{e.preventDefault();if(st!==1)rst();else if(e.touches[0])mv(e.touches[0].clientX)};
+c.ontouchmove=e=>{e.preventDefault();if(st===1&&e.touches[0])mv(e.touches[0].clientX)};
+c.onclick=()=>{if(st!==1)rst()};
 function end(){
-  over=1;c.style.cursor='pointer';tone(200,'triangle',0.4,0.2,80);
+  st=2;c.style.cursor='pointer';tone(200,'triangle',0.4,0.2,80);
   if(sc>0){hs.push({s:sc,l:lv});hs.sort((a,b)=>b.s-a.s);hs=hs.slice(0,5);localStorage.setItem('bSc',JSON.stringify(hs));el('bs').textContent=hs[0].s}
 }
 function boom(bx,by,col){for(let i=0;i<10;i++)pt.push({x:bx,y:by,vx:(Math.random()-0.5)*6,vy:(Math.random()-0.5)*6,c:col,a:1})}
 function upd(){
-  if(over)return;if(lt>0)lt--;if(cd>0)cd--;
   bg.forEach(s=>{s.y+=s.v*gw().d*(1+lv*0.08);if(s.y>500)s.y=0;if(s.y<0)s.y=500});
+  if(st!==1)return;if(lt>0)lt--;if(cd>0)cd--;
   if(cd<=0){
     let bm=Math.random()<Math.min(0.3,0.1+(lv-1)*0.03),r=bm?14:15;
     bl.push({x:Math.random()*(600-r*2)+r,y:-r,r:r,v:Math.random()*0.7+1.4+(lv-1)*0.35,c:bm?'#ff2e63':cl[Math.floor(Math.random()*5)],bm:bm});
@@ -83,16 +83,24 @@ function drw(){
     if(b.bm){x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.moveTo(b.x-5,b.y-5);x.lineTo(b.x+5,b.y+5);x.moveTo(b.x+5,b.y-5);x.lineTo(b.x-5,b.y+5);x.stroke()}
   });
   pt.forEach(q=>{x.save();x.globalAlpha=q.a;x.fillStyle=q.c;x.beginPath();x.arc(q.x,q.y,3,0,7);x.fill();x.restore()});
-  if(lt>0&&!over){x.fillStyle='#ffd369';x.font='bold 32px sans-serif';x.textAlign='center';x.fillText('УРОВЕНЬ '+lv+': '+w.n,300,240)}
-  if(over){
+  if(st===0){
+    x.fillStyle='rgba(0,0,0,0.65)';x.fillRect(0,0,600,500);
+    x.fillStyle='#fff';x.font='bold 34px sans-serif';x.textAlign='center';x.fillText('ЛОВЕЦ ШАРИКОВ',300,165);
+    x.fillStyle='#4ecca3';x.beginPath();x.roundRect(200,220,200,56,12);x.fill();
+    x.fillStyle='#0d0d15';x.font='bold 22px sans-serif';x.fillText('ИГРАТЬ',300,256);
+    x.fillStyle='#aaa';x.font='15px sans-serif';x.fillText('Ловите цветные шары и избегайте красных бомб',300,325);
+  }
+  if(lt>0&&st===1){x.fillStyle='#ffd369';x.font='bold 32px sans-serif';x.textAlign='center';x.fillText('УРОВЕНЬ '+lv+': '+w.n,300,240)}
+  if(st===2){
     x.fillStyle='rgba(0,0,0,0.85)';x.fillRect(0,0,600,500);x.fillStyle='#fff';x.font='bold 34px sans-serif';x.textAlign='center';x.fillText('ИГРА ОКОНЧЕНА',300,80);
     x.font='20px sans-serif';x.fillStyle='#ffd369';x.fillText('Счет: '+sc+' (Уровень '+lv+')',300,120);
     x.fillStyle='#4ecca3';x.fillText('ТАБЛИЦА РЕКОРДОВ',300,170);
     hs.forEach((m,i)=>{x.fillStyle=m.s===sc?'#ffd369':'#fff';x.fillText((i+1)+'. '+m.s+' очков (Ур. '+m.l+')',300,205+i*28)});
-    x.fillStyle='#4ecca3';x.fillText('Нажмите на экран, чтобы сыграть снова',300,400);
+    x.fillStyle='#4ecca3';x.beginPath();x.roundRect(180,375,240,48,10);x.fill();
+    x.fillStyle='#0d0d15';x.font='bold 18px sans-serif';x.fillText('ИГРАТЬ СНОВА',300,405);
   }
 }
-function rst(){sc=0;li=5;lv=1;over=0;lt=0;cd=0;cb=0;p.w=130;bl=new Array();pt=new Array();el('sc').textContent=0;el('li').textContent=5;el('lv').textContent=1;el('wn').textContent=gw().n;c.style.cursor='none'}
+function rst(){sc=0;li=5;lv=1;st=1;lt=0;cd=0;cb=0;p.w=130;bl=new Array();pt=new Array();el('sc').textContent=0;el('li').textContent=5;el('lv').textContent=1;el('wn').textContent=gw().n;c.style.cursor='none';tone(440,'sine',0.2,0.15,660)}
 function lp(){upd();drw();requestAnimationFrame(lp)}lp();
 </script></body></html>"""
 
