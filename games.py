@@ -1,7 +1,7 @@
 import streamlit as st
 import streamlit.components.v1 as components
 
-st.set_page_config(page_title="Ловец шариков", layout="centered")
+st.set_page_config(page_title="Ловец шариков: Миры", layout="centered")
 
 html_code = """
 <!DOCTYPE html>
@@ -11,7 +11,7 @@ html_code = """
     <style>
         body {
             margin: 0;
-            background-color: #1a1a2e;
+            background-color: #0d0d15;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -21,10 +21,9 @@ html_code = """
             overflow: hidden;
         }
         canvas {
-            background-color: #16213e;
-            border: 3px solid #0f3460;
-            border-radius: 10px;
-            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            border: 3px solid #2a2a4a;
+            border-radius: 12px;
+            box-shadow: 0 0 25px rgba(0, 0, 0, 0.7);
             cursor: none;
         }
         #ui {
@@ -32,8 +31,12 @@ html_code = """
             justify-content: space-between;
             width: 600px;
             margin-bottom: 10px;
-            font-size: 20px;
+            font-size: 19px;
             font-weight: bold;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 10px 15px;
+            border-radius: 8px;
+            box-sizing: border-box;
         }
         .level-badge {
             color: #ffd369;
@@ -41,7 +44,7 @@ html_code = """
         .hint {
             margin-top: 10px;
             font-size: 14px;
-            color: #888;
+            color: #aaa;
         }
     </style>
 </head>
@@ -49,11 +52,11 @@ html_code = """
 
     <div id="ui">
         <div>Очки: <span id="score">0</span></div>
-        <div class="level-badge">Уровень: <span id="level">1</span></div>
+        <div class="level-badge">Уровень <span id="level">1</span>: <span id="worldName">Космос</span></div>
         <div>Жизни: <span id="lives">3</span></div>
     </div>
     <canvas id="gameCanvas" width="600" height="500"></canvas>
-    <div class="hint">Каждые 100 очков — новый уровень! Уворачивайтесь от красных бомб.</div>
+    <div class="hint">Каждые 100 очков — новый мир и повышенная сложность!</div>
 
     <script>
         const canvas = document.getElementById('gameCanvas');
@@ -61,12 +64,22 @@ html_code = """
         const scoreEl = document.getElementById('score');
         const livesEl = document.getElementById('lives');
         const levelEl = document.getElementById('level');
+        const worldNameEl = document.getElementById('worldName');
 
         let score = 0;
         let lives = 3;
         let level = 1;
         let gameOver = false;
         let levelUpTimer = 0;
+
+        // Настройки миров для разных уровней
+        const worlds = [
+            { name: "Глубокий космос", bgTop: "#0b0c10", bgBot: "#1f2833", particleColor: "#ffffff", dir: 1, grid: false },
+            { name: "Неоновый город", bgTop: "#1a0b2e", bgBot: "#3b185f", particleColor: "#00f5d4", dir: 1, grid: true },
+            { name: "Цифровая матрица", bgTop: "#021406", bgBot: "#082e12", particleColor: "#00ff41", dir: 1, grid: false },
+            { name: "Золотая пустыня", bgTop: "#3d1e08", bgBot: "#7a3b0e", particleColor: "#ffd166", dir: 0.5, grid: false },
+            { name: "Ядро вулкана", bgTop: "#2b0505", bgBot: "#5c0a0a", particleColor: "#ff5400", dir: -1.5, grid: false }
+        ];
 
         const paddle = {
             baseWidth: 110,
@@ -79,7 +92,25 @@ html_code = """
 
         let balls = [];
         let particles = [];
-        const colors = ['#4ecca3', '#ffd369', '#00adb5', '#a8d8ea', '#aa96da'];
+        let bgParticles = []; // Частицы для живого фона (звезды, угольки)
+        const colors = ['#4ecca3', '#ffd369', '#00adb5', '#a8d8ea', '#ff9a9e'];
+
+        // Создаем фоновые элементы (звезды/пылинки)
+        function initBgParticles() {
+            bgParticles = [];
+            for (let i = 0; i < 60; i++) {
+                bgParticles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    size: Math.random() * 2.5 + 0.5,
+                    speed: Math.random() * 1.5 + 0.5
+                });
+            }
+        }
+
+        function getCurrentWorld() {
+            return worlds[(level - 1) % worlds.length];
+        }
 
         canvas.addEventListener('mousemove', (e) => {
             const rect = canvas.getBoundingClientRect();
@@ -100,9 +131,11 @@ html_code = """
             const newLevel = Math.floor(score / 100) + 1;
             if (newLevel > level) {
                 level = newLevel;
+                const world = getCurrentWorld();
                 levelEl.textContent = level;
-                levelUpTimer = 90;
-                paddle.width = Math.max(50, paddle.baseWidth - (level - 1) * 8);
+                worldNameEl.textContent = world.name;
+                levelUpTimer = 100;
+                paddle.width = Math.max(50, paddle.baseWidth - (level - 1) * 7);
                 balls = balls.filter(b => !b.isBomb);
             }
         }
@@ -111,7 +144,7 @@ html_code = """
             const bombChance = Math.min(0.45, 0.15 + (level - 1) * 0.04);
             const isBomb = Math.random() < bombChance;
             const radius = isBomb ? 14 : Math.random() * 7 + 10;
-            const baseSpeed = 2 + (level - 1) * 0.7;
+            const baseSpeed = 2 + (level - 1) * 0.65;
             
             balls.push({
                 x: Math.random() * (canvas.width - radius * 2) + radius,
@@ -140,9 +173,21 @@ html_code = """
         function update() {
             if (gameOver) return;
 
-            if (levelUpTimer > 0) {
-                levelUpTimer--;
-            }
+            if (levelUpTimer > 0) levelUpTimer--;
+
+            const world = getCurrentWorld();
+
+            // Движение фоновых частиц
+            bgParticles.forEach(bp => {
+                bp.y += bp.speed * world.dir * (1 + level * 0.1);
+                if (bp.y > canvas.height) {
+                    bp.y = 0;
+                    bp.x = Math.random() * canvas.width;
+                } else if (bp.y < 0) {
+                    bp.y = canvas.height;
+                    bp.x = Math.random() * canvas.width;
+                }
+            });
 
             const spawnRate = Math.min(0.08, 0.025 + (level - 1) * 0.006);
             if (Math.random() < spawnRate) {
@@ -194,106 +239,50 @@ html_code = """
             }
         }
 
-        function draw() {
-            ctx.fillStyle = 'rgba(22, 33, 62, 0.4)';
+        function drawBackground() {
+            const world = getCurrentWorld();
+            
+            // Градиентное небо мира
+            const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            grad.addColorStop(0, world.bgTop);
+            grad.addColorStop(1, world.bgBot);
+            ctx.fillStyle = grad;
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-            ctx.fillStyle = paddle.color;
-            ctx.beginPath();
-            ctx.roundRect(paddle.x, paddle.y, paddle.width, paddle.height, 8);
-            ctx.fill();
-
-            balls.forEach(b => {
-                ctx.beginPath();
-                ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
-                ctx.fillStyle = b.color;
-                ctx.fill();
-
-                if (b.isBomb) {
-                    ctx.strokeStyle = '#fff';
-                    ctx.lineWidth = 2;
+            // Неоновая сетка для 2-го уровня
+            if (world.grid) {
+                ctx.strokeStyle = 'rgba(0, 245, 212, 0.12)';
+                ctx.lineWidth = 1;
+                for (let x = 0; x < canvas.width; x += 40) {
                     ctx.beginPath();
-                    ctx.moveTo(b.x - 5, b.y - 5);
-                    ctx.lineTo(b.x + 5, b.y + 5);
-                    ctx.moveTo(b.x + 5, b.y - 5);
-                    ctx.lineTo(b.x - 5, b.y + 5);
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, canvas.height);
                     ctx.stroke();
                 }
-            });
+                for (let y = 0; y < canvas.height; y += 40) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(canvas.width, y);
+                    ctx.stroke();
+                }
+            }
 
-            particles.forEach(p => {
-                ctx.save();
-                ctx.globalAlpha = p.alpha;
-                ctx.fillStyle = p.color;
+            // Фоновые частицы (звезды / угольки)
+            ctx.fillStyle = world.particleColor;
+            bgParticles.forEach(bp => {
+                ctx.globalAlpha = 0.5;
                 ctx.beginPath();
-                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.arc(bp.x, bp.y, bp.size, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.restore();
             });
-
-            if (levelUpTimer > 0 && !gameOver) {
-                ctx.save();
-                ctx.fillStyle = '#ffd369';
-                ctx.font = 'bold 36px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.globalAlpha = Math.min(1, levelUpTimer / 30);
-                ctx.fillText(`УРОВЕНЬ ${level}!`, canvas.width / 2, canvas.height / 2);
-                ctx.restore();
-            }
-
-            if (gameOver) {
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-                ctx.fillStyle = '#fff';
-                ctx.font = 'bold 40px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillText('ИГРА ОКОНЧЕНА', canvas.width / 2, canvas.height / 2 - 40);
-
-                ctx.font = '22px sans-serif';
-                ctx.fillStyle = '#ffd369';
-                ctx.fillText(`Достигнутый уровень: ${level}`, canvas.width / 2, canvas.height / 2 + 5);
-
-                ctx.fillStyle = '#fff';
-                ctx.fillText(`Итоговый счет: ${score}`, canvas.width / 2, canvas.height / 2 + 40);
-                
-                ctx.font = '18px sans-serif';
-                ctx.fillStyle = '#4ecca3';
-                ctx.fillText('Кликните мышью, чтобы начать заново', canvas.width / 2, canvas.height / 2 + 85);
-            }
+            ctx.globalAlpha = 1.0;
         }
 
-        function endGame() {
-            gameOver = true;
-            canvas.style.cursor = 'pointer';
-        }
+        function draw() {
+            drawBackground();
 
-        function resetGame() {
-            score = 0;
-            lives = 3;
-            level = 1;
-            levelUpTimer = 0;
-            paddle.width = paddle.baseWidth;
-            balls = [];
-            particles = [];
-            gameOver = false;
-            scoreEl.textContent = score;
-            livesEl.textContent = lives;
-            levelEl.textContent = level;
-            canvas.style.cursor = 'none';
-        }
-
-        function gameLoop() {
-            update();
-            draw();
-            requestAnimationFrame(gameLoop);
-        }
-
-        gameLoop();
-    </script>
-</body>
-</html>
-"""
-
-# Встраиваем игру на страницу Streamlit
-components.html(html_code, height=600)
+            // Платформа со свечением
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = paddle.color;
+            ctx.fillStyle = paddle.color;
+            ctx.beginPath();
