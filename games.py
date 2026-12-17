@@ -3,290 +3,164 @@ import streamlit.components.v1 as components
 
 st.set_page_config(page_title="Ловец шариков: Миры", layout="centered")
 
-html_code = """
-<!DOCTYPE html>
+html_code = """<!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <style>
-        body {
-            margin: 0;
-            background-color: #0d0d15;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            color: #fff;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            overflow: hidden;
-        }
-        canvas {
-            border: 3px solid #2a2a4a;
-            border-radius: 12px;
-            box-shadow: 0 0 25px rgba(0, 0, 0, 0.7);
-            cursor: none;
-        }
-        #ui {
-            display: flex;
-            justify-content: space-between;
-            width: 600px;
-            margin-bottom: 10px;
-            font-size: 19px;
-            font-weight: bold;
-            background: rgba(255, 255, 255, 0.05);
-            padding: 10px 15px;
-            border-radius: 8px;
-            box-sizing: border-box;
-        }
-        .level-badge {
-            color: #ffd369;
-        }
-        .hint {
-            margin-top: 10px;
-            font-size: 14px;
-            color: #aaa;
-        }
-    </style>
+<meta charset="UTF-8">
+<style>
+  body { margin: 0; background: #0d0d15; display: flex; flex-direction: column; align-items: center; color: #fff; font-family: sans-serif; overflow: hidden; }
+  canvas { border: 3px solid #2a2a4a; border-radius: 12px; box-shadow: 0 0 25px rgba(0,0,0,0.7); cursor: none; }
+  #ui { display: flex; justify-content: space-between; width: 600px; margin-bottom: 10px; font-size: 18px; font-weight: bold; background: rgba(255,255,255,0.08); padding: 10px 15px; border-radius: 8px; box-sizing: border-box; }
+  .lvl { color: #ffd369; }
+  .hint { margin-top: 8px; font-size: 14px; color: #aaa; }
+</style>
 </head>
 <body>
+<div id="ui">
+  <div>Очки: <span id="score">0</span></div>
+  <div class="lvl">Уровень <span id="level">1</span>: <span id="worldName">Космос</span></div>
+  <div>Жизни: <span id="lives">3</span></div>
+</div>
+<canvas id="c" width="600" height="500"></canvas>
+<div class="hint">Каждые 100 очков — новый мир! Избегайте красных бомб.</div>
+<script>
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+const scoreEl = document.getElementById('score'), livesEl = document.getElementById('lives'), levelEl = document.getElementById('level'), worldEl = document.getElementById('worldName');
+let score = 0, lives = 3, level = 1, gameOver = false, lvlTimer = 0;
 
-    <div id="ui">
-        <div>Очки: <span id="score">0</span></div>
-        <div class="level-badge">Уровень <span id="level">1</span>: <span id="worldName">Глубокий космос</span></div>
-        <div>Жизни: <span id="lives">3</span></div>
-    </div>
-    <canvas id="gameCanvas" width="600" height="500"></canvas>
-    <div class="hint">Каждые 100 очков — новый мир и повышенная сложность!</div>
+const worlds = [
+  { name: "Глубокий космос", top: "#0b0c10", bot: "#1f2833", pCol: "#fff", dir: 1, grid: false },
+  { name: "Неоновый город", top: "#1a0b2e", bot: "#3b185f", pCol: "#00f5d4", dir: 1, grid: true },
+  { name: "Матрица", top: "#021406", bot: "#082e12", pCol: "#00ff41", dir: 1, grid: false },
+  { name: "Золотая пустыня", top: "#3d1e08", bot: "#7a3b0e", pCol: "#ffd166", dir: 0.5, grid: false },
+  { name: "Ядро вулкана", top: "#2b0505", bot: "#5c0a0a", pCol: "#ff5400", dir: -1.5, grid: false }
+];
 
-    <script>
-        const canvas = document.getElementById('gameCanvas');
-        const ctx = canvas.getContext('2d');
-        const scoreEl = document.getElementById('score');
-        const livesEl = document.getElementById('lives');
-        const levelEl = document.getElementById('level');
-        const worldNameEl = document.getElementById('worldName');
+const pad = { baseW: 110, w: 110, h: 15, x: 245, y: 470, col: '#e94560' };
+let balls = [], parts = [], bgParts = [];
+const colors = ['#4ecca3', '#ffd369', '#00adb5', '#a8d8ea', '#ff9a9e'];
 
-        let score = 0;
-        let lives = 3;
-        let level = 1;
-        let gameOver = false;
-        let levelUpTimer = 0;
+for (let i = 0; i < 60; i++) bgParts.push({ x: Math.random()*600, y: Math.random()*500, s: Math.random()*2.5+0.5, v: Math.random()*1.5+0.5 });
+const getWorld = () => worlds[(level - 1) % worlds.length];
 
-        const worlds = [
-            { name: "Глубокий космос", bgTop: "#0b0c10", bgBot: "#1f2833", particleColor: "#ffffff", dir: 1, grid: false },
-            { name: "Неоновый город", bgTop: "#1a0b2e", bgBot: "#3b185f", particleColor: "#00f5d4", dir: 1, grid: true },
-            { name: "Цифровая матрица", bgTop: "#021406", bgBot: "#082e12", particleColor: "#00ff41", dir: 1, grid: false },
-            { name: "Золотая пустыня", bgTop: "#3d1e08", bgBot: "#7a3b0e", particleColor: "#ffd166", dir: 0.5, grid: false },
-            { name: "Ядро вулкана", bgTop: "#2b0505", bgBot: "#5c0a0a", particleColor: "#ff5400", dir: -1.5, grid: false }
-        ];
+c.addEventListener('mousemove', e => {
+  const r = c.getBoundingClientRect();
+  pad.x = Math.max(0, Math.min(600 - pad.w, e.clientX - r.left - pad.w / 2));
+});
+c.addEventListener('click', () => { if (gameOver) reset(); });
 
-        const paddle = {
-            baseWidth: 110,
-            width: 110,
-            height: 15,
-            x: canvas.width / 2 - 55,
-            y: canvas.height - 30,
-            color: '#e94560'
-        };
+function spawn() {
+  const isBomb = Math.random() < Math.min(0.45, 0.15 + (level - 1) * 0.04);
+  const r = isBomb ? 14 : Math.random() * 7 + 10;
+  balls.push({ x: Math.random()*(600-r*2)+r, y: -r, r, v: Math.random()*1.5 + 2 + (level-1)*0.65, col: isBomb ? '#ff2e63' : colors[Math.floor(Math.random()*colors.length)], isBomb });
+}
 
-        let balls = [];
-        let particles = [];
-        let bgParticles = [];
-        const colors = ['#4ecca3', '#ffd369', '#00adb5', '#a8d8ea', '#ff9a9e'];
+function boom(x, y, col) {
+  for (let i = 0; i < 12; i++) parts.push({ x, y, vx: (Math.random()-0.5)*6, vy: (Math.random()-0.5)*6, r: Math.random()*3+1, col, a: 1 });
+}
 
-        function initBgParticles() {
-            bgParticles = [];
-            for (let i = 0; i < 60; i++) {
-                bgParticles.push({
-                    x: Math.random() * canvas.width,
-                    y: Math.random() * canvas.height,
-                    size: Math.random() * 2.5 + 0.5,
-                    speed: Math.random() * 1.5 + 0.5
-                });
-            }
+function update() {
+  if (gameOver) return;
+  if (lvlTimer > 0) lvlTimer--;
+  const w = getWorld();
+  bgParts.forEach(p => {
+    p.y += p.v * w.dir * (1 + level * 0.1);
+    if (p.y > 500) { p.y = 0; p.x = Math.random()*600; }
+    if (p.y < 0) { p.y = 500; p.x = Math.random()*600; }
+  });
+  if (Math.random() < Math.min(0.08, 0.025 + (level - 1) * 0.006)) spawn();
+
+  for (let i = balls.length - 1; i >= 0; i--) {
+    let b = balls[i];
+    b.y += b.v;
+    if (b.y + b.r >= pad.y && b.y - b.r <= pad.y + pad.h && b.x >= pad.x && b.x <= pad.x + pad.w) {
+      if (b.isBomb) {
+        lives--; livesEl.textContent = lives; boom(b.x, b.y, '#ff2e63');
+        if (lives <= 0) { gameOver = true; c.style.cursor = 'pointer'; }
+      } else {
+        score += 10; scoreEl.textContent = score; boom(b.x, b.y, b.col);
+        let newLvl = Math.floor(score / 100) + 1;
+        if (newLvl > level) {
+          level = newLvl; levelEl.textContent = level; worldEl.textContent = getWorld().name;
+          lvlTimer = 100; pad.w = Math.max(50, pad.baseW - (level - 1) * 7);
+          balls = balls.filter(x => !x.isBomb);
         }
+      }
+      balls.splice(i, 1); continue;
+    }
+    if (b.y - b.r > 500) {
+      if (!b.isBomb) { lives--; livesEl.textContent = lives; if (lives <= 0) { gameOver = true; c.style.cursor = 'pointer'; } }
+      balls.splice(i, 1);
+    }
+  }
+  for (let i = parts.length - 1; i >= 0; i--) {
+    let p = parts[i]; p.x += p.vx; p.y += p.vy; p.a -= 0.03;
+    if (p.a <= 0) parts.splice(i, 1);
+  }
+}
 
-        function getCurrentWorld() {
-            return worlds[(level - 1) % worlds.length];
-        }
+function draw() {
+  const w = getWorld();
+  const g = ctx.createLinearGradient(0, 0, 0, 500);
+  g.addColorStop(0, w.top); g.addColorStop(1, w.bot);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 600, 500);
 
-        canvas.addEventListener('mousemove', (e) => {
-            const rect = canvas.getBoundingClientRect();
-            const mouseX = e.clientX - rect.left;
-            paddle.x = mouseX - paddle.width / 2;
+  if (w.grid) {
+    ctx.strokeStyle = 'rgba(0,245,212,0.12)'; ctx.lineWidth = 1;
+    for (let x = 0; x < 600; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 500); ctx.stroke(); }
+    for (let y = 0; y < 500; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(600, y); ctx.stroke(); }
+  }
 
-            if (paddle.x < 0) paddle.x = 0;
-            if (paddle.x + paddle.width > canvas.width) paddle.x = canvas.width - paddle.width;
-        });
+  ctx.fillStyle = w.pCol; ctx.globalAlpha = 0.5;
+  bgParts.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, Math.PI*2); ctx.fill(); });
+  ctx.globalAlpha = 1;
 
-        canvas.addEventListener('click', () => {
-            if (gameOver) {
-                resetGame();
-            }
-        });
+  ctx.shadowBlur = 10; ctx.shadowColor = pad.col; ctx.fillStyle = pad.col;
+  ctx.beginPath(); ctx.roundRect(pad.x, pad.y, pad.w, pad.h, 8); ctx.fill();
+  ctx.shadowBlur = 0;
 
-        function checkLevelUp() {
-            const newLevel = Math.floor(score / 100) + 1;
-            if (newLevel > level) {
-                level = newLevel;
-                const world = getCurrentWorld();
-                levelEl.textContent = level;
-                worldNameEl.textContent = world.name;
-                levelUpTimer = 100;
-                paddle.width = Math.max(50, paddle.baseWidth - (level - 1) * 7);
-                balls = balls.filter(b => !b.isBomb);
-            }
-        }
+  balls.forEach(b => {
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI*2); ctx.fillStyle = b.col; ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.arc(b.x - b.r*0.3, b.y - b.r*0.3, b.r*0.25, 0, Math.PI*2); ctx.fill();
+    if (b.isBomb) {
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath();
+      ctx.moveTo(b.x-5, b.y-5); ctx.lineTo(b.x+5, b.y+5); ctx.moveTo(b.x+5, b.y-5); ctx.lineTo(b.x-5, b.y+5); ctx.stroke();
+    }
+  });
 
-        function spawnBall() {
-            const bombChance = Math.min(0.45, 0.15 + (level - 1) * 0.04);
-            const isBomb = Math.random() < bombChance;
-            const radius = isBomb ? 14 : Math.random() * 7 + 10;
-            const baseSpeed = 2 + (level - 1) * 0.65;
-            
-            balls.push({
-                x: Math.random() * (canvas.width - radius * 2) + radius,
-                y: -radius,
-                radius: radius,
-                speed: Math.random() * 1.5 + baseSpeed,
-                color: isBomb ? '#ff2e63' : colors[Math.floor(Math.random() * colors.length)],
-                isBomb: isBomb
-            });
-        }
+  parts.forEach(p => {
+    ctx.save(); ctx.globalAlpha = p.a; ctx.fillStyle = p.col;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill(); ctx.restore();
+  });
 
-        function createParticles(x, y, color) {
-            for (let i = 0; i < 12; i++) {
-                particles.push({
-                    x: x,
-                    y: y,
-                    vx: (Math.random() - 0.5) * 6,
-                    vy: (Math.random() - 0.5) * 6,
-                    radius: Math.random() * 3 + 1,
-                    color: color,
-                    alpha: 1
-                });
-            }
-        }
+  if (lvlTimer > 0 && !gameOver) {
+    ctx.save(); ctx.fillStyle = '#ffd369'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center';
+    ctx.globalAlpha = Math.min(1, lvlTimer / 30);
+    ctx.fillText(`УРОВЕНЬ ${level}`, 300, 235);
+    ctx.fillStyle = '#fff'; ctx.font = '20px sans-serif'; ctx.fillText(w.name, 300, 270); ctx.restore();
+  }
 
-        function update() {
-            if (gameOver) return;
+  if (gameOver) {
+    ctx.fillStyle = 'rgba(0,0,0,0.8)'; ctx.fillRect(0, 0, 600, 500);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 40px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('ИГРА ОКОНЧЕНА', 300, 205);
+    ctx.font = '20px sans-serif'; ctx.fillStyle = '#ffd369'; ctx.fillText(`Уровень ${level}: ${w.name}`, 300, 250);
+    ctx.fillStyle = '#fff'; ctx.fillText(`Итоговый счет: ${score}`, 300, 285);
+    ctx.font = '18px sans-serif'; ctx.fillStyle = '#4ecca3'; ctx.fillText('Кликните мышью, чтобы начать заново', 300, 330);
+  }
+}
 
-            if (levelUpTimer > 0) levelUpTimer--;
+function reset() {
+  score = 0; lives = 3; level = 1; lvlTimer = 0; pad.w = pad.baseW;
+  balls = []; parts = []; gameOver = false;
+  scoreEl.textContent = 0; livesEl.textContent = 3; levelEl.textContent = 1; worldEl.textContent = getWorld().name;
+  c.style.cursor = 'none';
+}
 
-            const world = getCurrentWorld();
+function loop() { update(); draw(); requestAnimationFrame(loop); }
+loop();
+</script>
+</body>
+</html>"""
 
-            bgParticles.forEach(bp => {
-                bp.y += bp.speed * world.dir * (1 + level * 0.1);
-                if (bp.y > canvas.height) {
-                    bp.y = 0;
-                    bp.x = Math.random() * canvas.width;
-                } else if (bp.y < 0) {
-                    bp.y = canvas.height;
-                    bp.x = Math.random() * canvas.width;
-                }
-            });
-
-            const spawnRate = Math.min(0.08, 0.025 + (level - 1) * 0.006);
-            if (Math.random() < spawnRate) {
-                spawnBall();
-            }
-
-            for (let i = balls.length - 1; i >= 0; i--) {
-                let b = balls[i];
-                b.y += b.speed;
-
-                if (b.y + b.radius >= paddle.y &&
-                    b.y - b.radius <= paddle.y + paddle.height &&
-                    b.x >= paddle.x &&
-                    b.x <= paddle.x + paddle.width) {
-                    
-                    if (b.isBomb) {
-                        lives--;
-                        livesEl.textContent = lives;
-                        createParticles(b.x, b.y, '#ff2e63');
-                        if (lives <= 0) endGame();
-                    } else {
-                        score += 10;
-                        scoreEl.textContent = score;
-                        createParticles(b.x, b.y, b.color);
-                        checkLevelUp();
-                    }
-                    balls.splice(i, 1);
-                    continue;
-                }
-
-                if (b.y - b.radius > canvas.height) {
-                    if (!b.isBomb) {
-                        lives--;
-                        livesEl.textContent = lives;
-                        if (lives <= 0) endGame();
-                    }
-                    balls.splice(i, 1);
-                }
-            }
-
-            for (let i = particles.length - 1; i >= 0; i--) {
-                let p = particles[i];
-                p.x += p.vx;
-                p.y += p.vy;
-                p.alpha -= 0.03;
-                if (p.alpha <= 0) {
-                    particles.splice(i, 1);
-                }
-            }
-        }
-
-        function drawBackground() {
-            const world = getCurrentWorld();
-            
-            const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-            grad.addColorStop(0, world.bgTop);
-            grad.addColorStop(1, world.bgBot);
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            if (world.grid) {
-                ctx.strokeStyle = 'rgba(0, 245, 212, 0.12)';
-                ctx.lineWidth = 1;
-                for (let x = 0; x < canvas.width; x += 40) {
-                    ctx.beginPath();
-                    ctx.moveTo(x, 0);
-                    ctx.lineTo(x, canvas.height);
-                    ctx.stroke();
-                }
-                for (let y = 0; y < canvas.height; y += 40) {
-                    ctx.beginPath();
-                    ctx.moveTo(0, y);
-                    ctx.lineTo(canvas.width, y);
-                    ctx.stroke();
-                }
-            }
-
-            ctx.fillStyle = world.particleColor;
-            bgParticles.forEach(bp => {
-                ctx.globalAlpha = 0.5;
-                ctx.beginPath();
-                ctx.arc(bp.x, bp.y, bp.size, 0, Math.PI * 2);
-                ctx.fill();
-            });
-            ctx.globalAlpha = 1.0;
-        }
-
-        function draw() {
-            drawBackground();
-
-            ctx.shadowBlur = 10;
-            ctx.shadowColor = paddle.color;
-            ctx.fillStyle = paddle.color;
-            ctx.beginPath();
-            ctx.roundRect(paddle.x, paddle.y, paddle.width, paddle.height, 8);
-            ctx.fill();
-            ctx.shadowBlur = 0;
-
-            balls.forEach(b => {
-                ctx.beginPath();
-                ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
-                ctx.fillStyle = b.color;
-                ctx.fill();
-
-
+components.html(html_code, height=620)
