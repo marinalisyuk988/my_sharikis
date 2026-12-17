@@ -3,10 +3,7 @@ import streamlit.components.v1 as components
 
 st.set_page_config(page_title="Ловец шариков: Миры", layout="centered")
 
-part1 = """<!DOCTYPE html>
-<html lang="ru">
-<head>
-<meta charset="UTF-8">
+p1 = """<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <style>
   body { margin: 0; background: #0d0d15; display: flex; flex-direction: column; align-items: center; color: #fff; font-family: sans-serif; overflow: hidden; touch-action: none; }
@@ -15,9 +12,7 @@ part1 = """<!DOCTYPE html>
   .lvl { color: #ffd369; } .best { color: #4ecca3; }
   #muteBtn { background: rgba(255,255,255,0.15); border: none; color: #fff; font-size: 14px; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
   .hint { margin-top: 8px; font-size: 13px; color: #aaa; text-align: center; }
-</style>
-</head>
-<body>
+</style></head><body>
 <div id="ui">
   <div>Очки: <span id="score">0</span> <span class="best">(Рекорд: <span id="best">0</span>)</span></div>
   <div class="lvl">Ур. <span id="level">1</span>: <span id="worldName">Космос</span></div>
@@ -31,23 +26,19 @@ const scoreEl = document.getElementById('score'), bestEl = document.getElementBy
 let score = 0, lives = 5, level = 1, gameOver = false, lvlTimer = 0, spawnCd = 0, combo = 0, muted = false;
 let highScores = JSON.parse(localStorage.getItem('ballScores') || '[]');
 bestEl.textContent = highScores.length ? highScores[0].score : 0;
+"""
 
+p2 = """
 const AudioCtx = window.AudioContext || window.webkitAudioContext;
 let audioCtx = null;
-function initAudio() {
-  if (!audioCtx) audioCtx = new AudioCtx();
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-}
+function initAudio() { if (!audioCtx) audioCtx = new AudioCtx(); if (audioCtx.state === 'suspended') audioCtx.resume(); }
 function playTone(freq, type, dur, vol = 0.15, slide = null) {
-  if (muted) return;
-  initAudio();
+  if (muted) return; initAudio();
   const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
   osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
   if (slide) osc.frequency.exponentialRampToValueAtTime(slide, audioCtx.currentTime + dur);
-  gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-  osc.connect(gain); gain.connect(audioCtx.destination);
-  osc.start(); osc.stop(audioCtx.currentTime + dur);
+  gain.gain.setValueAtTime(vol, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+  osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + dur);
 }
 const sfx = {
   catch: () => { const p = Math.min(900, 350 + combo * 35); playTone(p, 'sine', 0.15, 0.15, p * 1.3); },
@@ -57,7 +48,6 @@ const sfx = {
   over: () => [330, 293, 261, 196].forEach((f, i) => setTimeout(() => playTone(f, 'triangle', 0.25, 0.18), i * 120))
 };
 muteBtn.onclick = () => { muted = !muted; muteBtn.textContent = muted ? 'Звук: ВЫКЛ' : 'Звук: ВКЛ'; };
-
 const worlds = [
   { name: "Космос", top: "#0b0c10", bot: "#1f2833", pCol: "#fff", dir: 1, grid: false },
   { name: "Неон", top: "#1a0b2e", bot: "#3b185f", pCol: "#00f5d4", dir: 1, grid: true },
@@ -72,123 +62,62 @@ for (let i = 0; i < 60; i++) bgParts.push({ x: Math.random()*600, y: Math.random
 const getWorld = () => worlds[(level - 1) % worlds.length];
 """
 
-part2 = """
-function movePad(clientX) {
-  initAudio();
-  const r = c.getBoundingClientRect();
-  pad.x = Math.max(0, Math.min(600 - pad.w, (clientX - r.left) * (c.width / r.width) - pad.w / 2));
-}
+p3 = """
+function movePad(clientX) { initAudio(); const r = c.getBoundingClientRect(); pad.x = Math.max(0, Math.min(600 - pad.w, (clientX - r.left) * (c.width / r.width) - pad.w / 2)); }
 c.onmousemove = e => movePad(e.clientX);
 c.ontouchstart = e => { e.preventDefault(); initAudio(); if (gameOver) reset(); else if (e.touches[0]) movePad(e.touches[0].clientX); };
 c.ontouchmove = e => { e.preventDefault(); if (!gameOver && e.touches[0]) movePad(e.touches[0].clientX); };
 c.onclick = () => { initAudio(); if (gameOver) reset(); };
-
 function triggerGameOver() {
   gameOver = true; c.style.cursor = 'pointer'; sfx.over();
   if (score > 0) {
     highScores.push({ score, level, date: new Date().toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) });
-    highScores.sort((a, b) => b.score - a.score);
-    highScores = highScores.slice(0, 5);
-    localStorage.setItem('ballScores', JSON.stringify(highScores));
-    bestEl.textContent = highScores[0].score;
+    highScores.sort((a, b) => b.score - a.score); highScores = highScores.slice(0, 5);
+    localStorage.setItem('ballScores', JSON.stringify(highScores)); bestEl.textContent = highScores[0].score;
   }
 }
-
 function spawn() {
-  const isBomb = Math.random() < Math.min(0.30, 0.10 + (level - 1) * 0.03);
-  const r = isBomb ? 14 : Math.random() * 6 + 12;
+  const isBomb = Math.random() < Math.min(0.30, 0.10 + (level - 1) * 0.03), r = isBomb ? 14 : Math.random() * 6 + 12;
   balls.push({ x: Math.random()*(600-r*2)+r, y: -r, r, v: Math.random()*0.8 + 1.4 + (level-1)*0.35, col: isBomb ? '#ff2e63' : colors[Math.floor(Math.random()*colors.length)], isBomb });
   spawnCd = Math.max(35, 75 - (level - 1) * 5);
 }
-function boom(x, y, col) {
-  for (let i = 0; i < 12; i++) parts.push({ x, y, vx: (Math.random()-0.5)*6, vy: (Math.random()-0.5)*6, r: Math.random()*3+1, col, a: 1 });
-}
-
+function boom(x, y, col) { for (let i = 0; i < 12; i++) parts.push({ x, y, vx: (Math.random()-0.5)*6, vy: (Math.random()-0.5)*6, r: Math.random()*3+1, col, a: 1 }); }
 function update() {
-  if (gameOver) return;
-  if (lvlTimer > 0) lvlTimer--;
-  if (spawnCd > 0) spawnCd--;
+  if (gameOver) return; if (lvlTimer > 0) lvlTimer--; if (spawnCd > 0) spawnCd--;
   const w = getWorld();
-  bgParts.forEach(p => {
-    p.y += p.v * w.dir * (1 + level * 0.08);
-    if (p.y > 500) { p.y = 0; p.x = Math.random()*600; }
-    if (p.y < 0) { p.y = 500; p.x = Math.random()*600; }
-  });
+  bgParts.forEach(p => { p.y += p.v * w.dir * (1 + level * 0.08); if (p.y > 500) { p.y = 0; p.x = Math.random()*600; } if (p.y < 0) { p.y = 500; p.x = Math.random()*600; } });
   if (spawnCd <= 0) spawn();
-
   for (let i = balls.length - 1; i >= 0; i--) {
     let b = balls[i]; b.y += b.v;
     if (b.y + b.r >= pad.y && b.y - b.r <= pad.y + pad.h && b.x + b.r*0.5 >= pad.x && b.x - b.r*0.5 <= pad.x + pad.w) {
-      if (b.isBomb) {
-        combo = 0; lives--; livesEl.textContent = lives; boom(b.x, b.y, '#ff2e63'); sfx.bomb();
-        if (lives <= 0) triggerGameOver();
-      } else {
+      if (b.isBomb) { combo = 0; lives--; livesEl.textContent = lives; boom(b.x, b.y, '#ff2e63'); sfx.bomb(); if (lives <= 0) triggerGameOver(); }
+      else {
         combo++; score += 10; scoreEl.textContent = score; boom(b.x, b.y, b.col); sfx.catch();
         let newLvl = Math.floor(score / 100) + 1;
-        if (newLvl > level) {
-          level = newLvl; levelEl.textContent = level; worldEl.textContent = getWorld().name;
-          lvlTimer = 100; pad.w = Math.max(70, pad.baseW - (level - 1) * 5);
-          balls = balls.filter(x => !x.isBomb); sfx.lvlUp();
-        }
+        if (newLvl > level) { level = newLvl; levelEl.textContent = level; worldEl.textContent = getWorld().name; lvlTimer = 100; pad.w = Math.max(70, pad.baseW - (level - 1) * 5); balls = balls.filter(x => !x.isBomb); sfx.lvlUp(); }
       }
       balls.splice(i, 1); continue;
     }
-    if (b.y - b.r > 500) {
-      if (!b.isBomb) { combo = 0; lives--; livesEl.textContent = lives; sfx.miss(); if (lives <= 0) triggerGameOver(); }
-      balls.splice(i, 1);
-    }
+    if (b.y - b.r > 500) { if (!b.isBomb) { combo = 0; lives--; livesEl.textContent = lives; sfx.miss(); if (lives <= 0) triggerGameOver(); } balls.splice(i, 1); }
   }
-  for (let i = parts.length - 1; i >= 0; i--) {
-    let p = parts[i]; p.x += p.vx; p.y += p.vy; p.a -= 0.03;
-    if (p.a <= 0) parts.splice(i, 1);
-  }
+  for (let i = parts.length - 1; i >= 0; i--) { let p = parts[i]; p.x += p.vx; p.y += p.vy; p.a -= 0.03; if (p.a <= 0) parts.splice(i, 1); }
 }
-
 function draw() {
-  const w = getWorld();
-  const g = ctx.createLinearGradient(0, 0, 0, 500);
-  g.addColorStop(0, w.top); g.addColorStop(1, w.bot);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, 600, 500);
-
-  if (w.grid) {
-    ctx.strokeStyle = 'rgba(0,245,212,0.12)'; ctx.lineWidth = 1;
-    for (let x = 0; x < 600; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 500); ctx.stroke(); }
-    for (let y = 0; y < 500; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(600, y); ctx.stroke(); }
-  }
-  ctx.fillStyle = w.pCol; ctx.globalAlpha = 0.5;
-  bgParts.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, Math.PI*2); ctx.fill(); });
-  ctx.globalAlpha = 1;
-
-  ctx.shadowBlur = 10; ctx.shadowColor = pad.col; ctx.fillStyle = pad.col;
-  ctx.beginPath(); ctx.roundRect(pad.x, pad.y, pad.w, pad.h, 8); ctx.fill();
-  ctx.shadowBlur = 0;
-
+  const w = getWorld(), g = ctx.createLinearGradient(0, 0, 0, 500); g.addColorStop(0, w.top); g.addColorStop(1, w.bot); ctx.fillStyle = g; ctx.fillRect(0, 0, 600, 500);
+  if (w.grid) { ctx.strokeStyle = 'rgba(0,245,212,0.12)'; ctx.lineWidth = 1; for (let x = 0; x < 600; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 500); ctx.stroke(); } for (let y = 0; y < 500; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(600, y); ctx.stroke(); } }
+  ctx.fillStyle = w.pCol; ctx.globalAlpha = 0.5; bgParts.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, Math.PI*2); ctx.fill(); }); ctx.globalAlpha = 1;
+  ctx.shadowBlur = 10; ctx.shadowColor = pad.col; ctx.fillStyle = pad.col; ctx.beginPath(); ctx.roundRect(pad.x, pad.y, pad.w, pad.h, 8); ctx.fill(); ctx.shadowBlur = 0;
   balls.forEach(b => {
     ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI*2); ctx.fillStyle = b.col; ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.arc(b.x - b.r*0.3, b.y - b.r*0.3, b.r*0.25, 0, Math.PI*2); ctx.fill();
-    if (b.isBomb) {
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath();
-      ctx.moveTo(b.x-5, b.y-5); ctx.lineTo(b.x+5, b.y+5); ctx.moveTo(b.x+5, b.y-5); ctx.lineTo(b.x-5, b.y+5); ctx.stroke();
-    }
+    if (b.isBomb) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b.x-5, b.y-5); ctx.lineTo(b.x+5, b.y+5); ctx.moveTo(b.x+5, b.y-5); ctx.lineTo(b.x-5, b.y+5); ctx.stroke(); }
   });
-  parts.forEach(p => {
-    ctx.save(); ctx.globalAlpha = p.a; ctx.fillStyle = p.col;
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill(); ctx.restore();
-  });
-
-  if (lvlTimer > 0 && !gameOver) {
-    ctx.save(); ctx.fillStyle = '#ffd369'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center';
-    ctx.globalAlpha = Math.min(1, lvlTimer / 30);
-    ctx.fillText(`УРОВЕНЬ ${level}`, 300, 235);
-    ctx.fillStyle = '#fff'; ctx.font = '20px sans-serif'; ctx.fillText(w.name, 300, 270); ctx.restore();
-  }
-
+  parts.forEach(p => { ctx.save(); ctx.globalAlpha = p.a; ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill(); ctx.restore(); });
+  if (lvlTimer > 0 && !gameOver) { ctx.save(); ctx.fillStyle = '#ffd369'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center'; ctx.globalAlpha = Math.min(1, lvlTimer / 30); ctx.fillText(`УРОВЕНЬ ${level}`, 300, 235); ctx.fillStyle = '#fff'; ctx.font = '20px sans-serif'; ctx.fillText(w.name, 300, 270); ctx.restore(); }
   if (gameOver) {
-    ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.fillRect(0, 0, 600, 500);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 36px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('ИГРА ОКОНЧЕНА', 300, 80);
-    ctx.font = '20px sans-serif'; ctx.fillStyle = '#ffd369';
-    ctx.fillText(`Ваш счет: ${score} (Уровень ${level})`, 300, 120);
-
-    ctx.fillStyle = 'rgba(255,255,255,0.08)';
-    ctx.beginPath(); ctx.roundRect(140, 145, 320, 220, 10); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.fillRect(0, 0, 600, 500); ctx.fillStyle = '#fff'; ctx.font = 'bold 36px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('ИГРА ОКОНЧЕНА', 300, 80);
+    ctx.font = '20px sans-serif'; ctx.fillStyle = '#ffd369'; ctx.fillText(`Ваш счет: ${score} (Уровень ${level})`, 300, 120);
+    ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.beginPath(); ctx.roundRect(140, 145, 320, 220, 10); ctx.fill();
+    ctx.fillStyle = '#4ecca3'; ctx.font = 'bold 18px sans-serif'; ctx.fillText('ТАБЛИЦА РЕКОРДОВ', 300, 175);
+    ctx.font = '16px sans-serif';
+    if (!highScores.length) { ctx.fillStyle = '#aaa'; ctx.fillText('Пока нет рекордов', 300, 230); }
