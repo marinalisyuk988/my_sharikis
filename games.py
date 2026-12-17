@@ -1,8 +1,13 @@
+import streamlit as st
+import streamlit.components.v1 as components
+
+st.set_page_config(page_title="Ловец шариков", layout="centered")
+
+html_code = """
 <!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>Аркада: Ловец шариков (с уровнями)</title>
     <style>
         body {
             margin: 0;
@@ -11,7 +16,6 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            height: 100vh;
             color: #fff;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             overflow: hidden;
@@ -289,3 +293,7 @@
     </script>
 </body>
 </html>
+"""
+
+# Встраиваем игру на страницу Streamlit
+components.html(html_code, height=600)
