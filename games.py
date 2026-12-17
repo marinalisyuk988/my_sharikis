@@ -3,7 +3,7 @@ import streamlit.components.v1 as components
 
 st.set_page_config(page_title="Ловец шариков: Миры", layout="centered")
 
-html_code = """<!DOCTYPE html>
+part1 = """<!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
@@ -13,7 +13,7 @@ html_code = """<!DOCTYPE html>
   canvas { width: 100%; max-width: 600px; height: auto; border: 3px solid #2a2a4a; border-radius: 12px; box-shadow: 0 0 25px rgba(0,0,0,0.7); cursor: none; box-sizing: border-box; }
   #ui { display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 600px; margin-bottom: 10px; font-size: clamp(13px, 3vw, 17px); font-weight: bold; background: rgba(255,255,255,0.08); padding: 8px 14px; border-radius: 8px; box-sizing: border-box; }
   .lvl { color: #ffd369; } .best { color: #4ecca3; }
-  #muteBtn { background: rgba(255,255,255,0.15); border: none; color: #fff; font-size: 16px; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+  #muteBtn { background: rgba(255,255,255,0.15); border: none; color: #fff; font-size: 14px; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
   .hint { margin-top: 8px; font-size: 13px; color: #aaa; text-align: center; }
 </style>
 </head>
@@ -21,7 +21,7 @@ html_code = """<!DOCTYPE html>
 <div id="ui">
   <div>Очки: <span id="score">0</span> <span class="best">(Рекорд: <span id="best">0</span>)</span></div>
   <div class="lvl">Ур. <span id="level">1</span>: <span id="worldName">Космос</span></div>
-  <div>❤️ <span id="lives">5</span> <button id="muteBtn">🔊</button></div>
+  <div>Жизни: <span id="lives">5</span> <button id="muteBtn">Звук: ВКЛ</button></div>
 </div>
 <canvas id="c" width="600" height="500"></canvas>
 <div class="hint">Управляйте мышью или пальцем! Нажмите на экран для звука.</div>
@@ -56,7 +56,7 @@ const sfx = {
   lvlUp: () => [440, 554, 659, 880].forEach((f, i) => setTimeout(() => playTone(f, 'sine', 0.2, 0.15), i * 80)),
   over: () => [330, 293, 261, 196].forEach((f, i) => setTimeout(() => playTone(f, 'triangle', 0.25, 0.18), i * 120))
 };
-muteBtn.onclick = () => { muted = !muted; muteBtn.textContent = muted ? '🔇' : '🔊'; };
+muteBtn.onclick = () => { muted = !muted; muteBtn.textContent = muted ? 'Звук: ВЫКЛ' : 'Звук: ВКЛ'; };
 
 const worlds = [
   { name: "Космос", top: "#0b0c10", bot: "#1f2833", pCol: "#fff", dir: 1, grid: false },
@@ -70,7 +70,9 @@ let balls = [], parts = [], bgParts = [];
 const colors = ['#4ecca3', '#ffd369', '#00adb5', '#a8d8ea', '#ff9a9e'];
 for (let i = 0; i < 60; i++) bgParts.push({ x: Math.random()*600, y: Math.random()*500, s: Math.random()*2.5+0.5, v: Math.random()*1.2+0.4 });
 const getWorld = () => worlds[(level - 1) % worlds.length];
+"""
 
+part2 = """
 function movePad(clientX) {
   initAudio();
   const r = c.getBoundingClientRect();
@@ -190,4 +192,3 @@ function draw() {
 
     ctx.fillStyle = 'rgba(255,255,255,0.08)';
     ctx.beginPath(); ctx.roundRect(140, 145, 320, 220, 10); ctx.fill();
-    ctx.fillStyle = '#4ecca3'; ctx.font = 'bold 18px sans-serif';
