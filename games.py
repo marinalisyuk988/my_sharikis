@@ -18,15 +18,15 @@ html_code = """<!DOCTYPE html>
 <body>
 <div id="ui">
   <div>Очки: <span id="score">0</span></div>
-  <div class="lvl">Уровень <span id="level">1</span>: <span id="worldName">Космос</span></div>
-  <div>Жизни: <span id="lives">3</span></div>
+  <div class="lvl">Уровень <span id="level">1</span>: <span id="worldName">Глубокий космос</span></div>
+  <div>Жизни: <span id="lives">5</span></div>
 </div>
 <canvas id="c" width="600" height="500"></canvas>
 <div class="hint">Каждые 100 очков — новый мир! Избегайте красных бомб.</div>
 <script>
 const c = document.getElementById('c'), ctx = c.getContext('2d');
 const scoreEl = document.getElementById('score'), livesEl = document.getElementById('lives'), levelEl = document.getElementById('level'), worldEl = document.getElementById('worldName');
-let score = 0, lives = 3, level = 1, gameOver = false, lvlTimer = 0;
+let score = 0, lives = 5, level = 1, gameOver = false, lvlTimer = 0, spawnCooldown = 0;
 
 const worlds = [
   { name: "Глубокий космос", top: "#0b0c10", bot: "#1f2833", pCol: "#fff", dir: 1, grid: false },
@@ -36,11 +36,11 @@ const worlds = [
   { name: "Ядро вулкана", top: "#2b0505", bot: "#5c0a0a", pCol: "#ff5400", dir: -1.5, grid: false }
 ];
 
-const pad = { baseW: 110, w: 110, h: 15, x: 245, y: 470, col: '#e94560' };
+const pad = { baseW: 130, w: 130, h: 15, x: 235, y: 470, col: '#e94560' };
 let balls = [], parts = [], bgParts = [];
 const colors = ['#4ecca3', '#ffd369', '#00adb5', '#a8d8ea', '#ff9a9e'];
 
-for (let i = 0; i < 60; i++) bgParts.push({ x: Math.random()*600, y: Math.random()*500, s: Math.random()*2.5+0.5, v: Math.random()*1.5+0.5 });
+for (let i = 0; i < 60; i++) bgParts.push({ x: Math.random()*600, y: Math.random()*500, s: Math.random()*2.5+0.5, v: Math.random()*1.2+0.4 });
 const getWorld = () => worlds[(level - 1) % worlds.length];
 
 c.addEventListener('mousemove', e => {
@@ -50,9 +50,11 @@ c.addEventListener('mousemove', e => {
 c.addEventListener('click', () => { if (gameOver) reset(); });
 
 function spawn() {
-  const isBomb = Math.random() < Math.min(0.45, 0.15 + (level - 1) * 0.04);
-  const r = isBomb ? 14 : Math.random() * 7 + 10;
-  balls.push({ x: Math.random()*(600-r*2)+r, y: -r, r, v: Math.random()*1.5 + 2 + (level-1)*0.65, col: isBomb ? '#ff2e63' : colors[Math.floor(Math.random()*colors.length)], isBomb });
+  const isBomb = Math.random() < Math.min(0.30, 0.10 + (level - 1) * 0.03);
+  const r = isBomb ? 14 : Math.random() * 6 + 12;
+  const speed = Math.random() * 0.8 + 1.4 + (level - 1) * 0.35;
+  balls.push({ x: Math.random()*(600-r*2)+r, y: -r, r, v: speed, col: isBomb ? '#ff2e63' : colors[Math.floor(Math.random()*colors.length)], isBomb });
+  spawnCooldown = Math.max(35, 75 - (level - 1) * 5);
 }
 
 function boom(x, y, col) {
@@ -62,18 +64,21 @@ function boom(x, y, col) {
 function update() {
   if (gameOver) return;
   if (lvlTimer > 0) lvlTimer--;
+  if (spawnCooldown > 0) spawnCooldown--;
+  
   const w = getWorld();
   bgParts.forEach(p => {
-    p.y += p.v * w.dir * (1 + level * 0.1);
+    p.y += p.v * w.dir * (1 + level * 0.08);
     if (p.y > 500) { p.y = 0; p.x = Math.random()*600; }
     if (p.y < 0) { p.y = 500; p.x = Math.random()*600; }
   });
-  if (Math.random() < Math.min(0.08, 0.025 + (level - 1) * 0.006)) spawn();
+  
+  if (spawnCooldown <= 0) spawn();
 
   for (let i = balls.length - 1; i >= 0; i--) {
     let b = balls[i];
     b.y += b.v;
-    if (b.y + b.r >= pad.y && b.y - b.r <= pad.y + pad.h && b.x >= pad.x && b.x <= pad.x + pad.w) {
+    if (b.y + b.r >= pad.y && b.y - b.r <= pad.y + pad.h && b.x + b.r*0.5 >= pad.x && b.x - b.r*0.5 <= pad.x + pad.w) {
       if (b.isBomb) {
         lives--; livesEl.textContent = lives; boom(b.x, b.y, '#ff2e63');
         if (lives <= 0) { gameOver = true; c.style.cursor = 'pointer'; }
@@ -82,7 +87,7 @@ function update() {
         let newLvl = Math.floor(score / 100) + 1;
         if (newLvl > level) {
           level = newLvl; levelEl.textContent = level; worldEl.textContent = getWorld().name;
-          lvlTimer = 100; pad.w = Math.max(50, pad.baseW - (level - 1) * 7);
+          lvlTimer = 100; pad.w = Math.max(70, pad.baseW - (level - 1) * 5);
           balls = balls.filter(x => !x.isBomb);
         }
       }
@@ -151,9 +156,9 @@ function draw() {
 }
 
 function reset() {
-  score = 0; lives = 3; level = 1; lvlTimer = 0; pad.w = pad.baseW;
+  score = 0; lives = 5; level = 1; lvlTimer = 0; spawnCooldown = 0; pad.w = pad.baseW;
   balls = []; parts = []; gameOver = false;
-  scoreEl.textContent = 0; livesEl.textContent = 3; levelEl.textContent = 1; worldEl.textContent = getWorld().name;
+  scoreEl.textContent = 0; livesEl.textContent = 5; levelEl.textContent = 1; worldEl.textContent = getWorld().name;
   c.style.cursor = 'none';
 }
 
